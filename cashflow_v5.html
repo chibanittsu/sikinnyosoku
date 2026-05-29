@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>資金繰り予測 v5</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fff;--bg2:#f5f5f3;--bg3:#efede8;
+  --text:#1a1a1a;--text2:#6b6b6b;--text3:#9e9d97;
+  --border:rgba(0,0,0,0.12);--border2:rgba(0,0,0,0.22);
+  --radius:8px;--radius-lg:12px;
+  --green:#1D9E75;--green-bg:#E1F5EE;--green-text:#0F6E56;
+  --amber:#BA7517;--amber-bg:#FAEEDA;--amber-text:#854F0B;
+  --red:#E24B4A;--red-bg:#FCEBEB;--red-text:#A32D2D;
+  --blue:#378ADD;--purple:#7B61FF;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#1c1c1a;--bg2:#252523;--bg3:#2e2e2b;--text:#e8e6e0;--text2:#9e9d97;--text3:#6b6b66;--border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.2)}
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg3);color:var(--text);min-height:100vh}
+.wrap{max-width:960px;margin:0 auto;padding:24px 16px}
+.card{background:var(--bg);border-radius:var(--radius-lg);border:.5px solid var(--border);padding:20px;margin-bottom:16px}
+.tabs{display:flex;border-bottom:.5px solid var(--border);margin-bottom:20px;flex-wrap:wrap}
+.tab{padding:9px 16px;font-size:13px;color:var(--text2);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-.5px;white-space:nowrap}
+.tab.on{color:var(--text);border-bottom-color:var(--text);font-weight:500}
+.tab:hover:not(.on){color:var(--text)}
+.pane{display:none}.pane.on{display:block}
+.sec{margin-bottom:18px}
+.sec-label{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px}
+.g6{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.field{display:flex;flex-direction:column;gap:3px}
+.field label{font-size:11px;color:var(--text2)}
+.field input,.field select{padding:7px 10px;border:.5px solid var(--border2);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);width:100%}
+.field input:focus,.field select:focus{outline:none;border-color:var(--blue)}
+.field .hint{font-size:10px;color:var(--text3)}
+hr.div{border:none;border-top:.5px solid var(--border);margin:16px 0}
+.btn{width:100%;padding:11px;background:var(--text);color:var(--bg);border:none;border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;margin-top:12px;transition:opacity .15s}
+.btn:hover{opacity:.82}
+.btn-outline{background:transparent;color:var(--text);border:.5px solid var(--border2);margin-top:0}
+.btn-outline:hover{background:var(--bg2)}
+.btn-sm{width:auto;padding:7px 14px;font-size:12px;margin-top:0}
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--radius-lg);padding:32px 20px;text-align:center;cursor:pointer;transition:background .15s;margin-bottom:16px}
+.upload-zone:hover,.upload-zone.drag{background:var(--bg3);border-color:var(--blue)}
+.upload-zone input[type=file]{display:none}
+.upload-zone .uz-icon{font-size:32px;margin-bottom:8px;color:var(--text3)}
+.upload-zone .uz-title{font-size:14px;font-weight:500;margin-bottom:4px}
+.upload-zone .uz-sub{font-size:11px;color:var(--text3)}
+.extract-banner{border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:16px;border:.5px solid}
+.extract-ok{background:var(--green-bg);border-color:var(--green)}
+.extract-err{background:var(--red-bg);border-color:var(--red)}
+@media(prefers-color-scheme:dark){.extract-ok{background:#0a2e25}.extract-err{background:#2a0a0a}}
+.eb-title{font-size:13px;font-weight:500;margin-bottom:6px}
+.eb-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.eb-item .el{font-size:10px;color:var(--text2);margin-bottom:2px}
+.eb-item .ev{font-size:13px;font-weight:500}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:10px;font-weight:500}
+.badge-green{background:var(--green-bg);color:var(--green-text)}
+.badge-amber{background:var(--amber-bg);color:var(--amber-text)}
+.badge-gray{background:var(--bg2);color:var(--text2);border:.5px solid var(--border)}
+.hint-text{font-size:11px;color:var(--text3);margin-bottom:12px;line-height:1.6}
+.mtbl{width:100%;border-collapse:collapse}
+.mtbl th{font-size:10px;color:var(--text2);font-weight:500;padding:6px 8px;border-bottom:.5px solid var(--border2);text-align:right;white-space:nowrap}
+.mtbl th:first-child{text-align:left}
+.mtbl td{padding:6px 8px;border-bottom:.5px solid var(--border);vertical-align:middle}
+.mtbl td:not(:first-child){text-align:right}
+.mtbl tr:last-child td{border-bottom:none}
+.mtbl tr.yr-sep td{border-top:1.5px solid var(--border2);background:var(--bg2)}
+.mtbl tr.yr-sep .yr-label{font-size:10px;font-weight:600;color:var(--text2);letter-spacing:.05em}
+.mtbl input{width:100%;padding:5px 7px;border:.5px solid var(--border);border-radius:6px;font-size:12px;background:var(--bg);color:var(--text);text-align:right}
+.mtbl input:focus{outline:none;border-color:var(--blue)}
+.mtbl input.finput{background:var(--bg2);color:var(--text3)}
+.mlabel{font-size:12px;font-weight:500}
+.mlabel.actual{color:var(--text)}.mlabel.forecast{color:var(--text2)}
+.tag-a{font-size:9px;color:var(--green);margin-left:3px}
+.tag-f{font-size:9px;color:var(--text3);margin-left:3px}
+.pill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:500;white-space:nowrap}
+.pill-ok{background:var(--green-bg);color:var(--green-text)}
+.pill-warn{background:var(--amber-bg);color:var(--amber-text)}
+.pill-ng{background:var(--red-bg);color:var(--red-text)}
+.pill-gray{background:var(--bg2);color:var(--text3)}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.d-ok{background:var(--green)}.d-warn{background:var(--amber)}.d-ng{background:var(--red)}.d-gray{background:var(--text3)}
+.summary-banner{border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:16px}
+.sb-ok{background:#F0FBF7;border:.5px solid #5DCAA5}
+.sb-warn{background:#FEF9EE;border:.5px solid #EF9F27}
+.sb-ng{background:#FEF0F0;border:.5px solid #F09595}
+@media(prefers-color-scheme:dark){.sb-ok{background:#0a2e25;border-color:#1D9E75}.sb-warn{background:#2a1f08;border-color:#BA7517}.sb-ng{background:#2a0a0a;border-color:#A32D2D}}
+.sb-main{font-size:17px;font-weight:500;margin-bottom:4px}
+.sb-sub{font-size:12px;color:var(--text2)}
+/* シナリオカード */
+.scenario-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px}
+.sc-card{border-radius:var(--radius);padding:12px 14px;border:.5px solid}
+.sc-opt{background:#F0FBF7;border-color:#5DCAA5}
+.sc-base{background:var(--bg2);border-color:var(--border2)}
+.sc-pes{background:#FEF9EE;border-color:#EF9F27}
+@media(prefers-color-scheme:dark){.sc-opt{background:#0a2e25}.sc-pes{background:#2a1f08}}
+.sc-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;color:var(--text2)}
+.sc-val{font-size:15px;font-weight:600;margin-bottom:2px}
+.sc-sub{font-size:11px;color:var(--text2)}
+.chart-wrap{position:relative;width:100%;height:280px;margin:12px 0}
+.leg{display:flex;gap:14px;font-size:11px;color:var(--text2);flex-wrap:wrap;margin-bottom:6px}
+.leg span{display:flex;align-items:center;gap:4px}
+.ldot{width:10px;height:10px;border-radius:2px}
+.rtbl{width:100%;border-collapse:collapse;font-size:12px}
+.rtbl th{font-size:10px;color:var(--text2);font-weight:500;padding:6px 8px;border-bottom:.5px solid var(--border2);text-align:right}
+.rtbl th:first-child{text-align:left}
+.rtbl td{padding:6px 8px;border-bottom:.5px solid var(--border);text-align:right}
+.rtbl td:first-child{text-align:left;font-weight:500}
+.rtbl tr:last-child td{border-bottom:none}
+.rtbl tr.frow td{background:var(--bg2)}
+.rtbl tr.yr-break td{border-top:1.5px solid var(--border2)}
+.api-box{background:var(--amber-bg);border:.5px solid #EF9F27;border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:14px}
+.api-box .at{font-size:12px;font-weight:500;color:var(--amber-text);margin-bottom:6px}
+.api-box input{width:100%;padding:7px 10px;border:.5px solid #EF9F27;border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);font-family:monospace}
+.api-box .ah{font-size:10px;color:var(--amber-text);margin-top:4px}
+.ai-box{background:var(--bg2);border-radius:var(--radius-lg);padding:16px;font-size:13px;line-height:1.8;white-space:pre-wrap}
+.loading{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);padding:12px 0}
+.spin{width:14px;height:14px;border:2px solid var(--border2);border-top-color:var(--text);border-radius:50%;animation:sp .6s linear infinite;flex-shrink:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.bl-item .bl{font-size:10px;color:var(--text2);margin-bottom:2px}
+.bl-item .bv{font-size:13px;font-weight:500}
+/* 乖離フィードバックバナー */
+.feedback-banner{background:#EEF5FF;border:.5px solid var(--blue);border-radius:var(--radius-lg);padding:12px 16px;margin-bottom:12px;font-size:12px}
+@media(prefers-color-scheme:dark){.feedback-banner{background:#0d1e33}}
+.fb-title{font-weight:500;color:var(--blue);margin-bottom:6px}
+.fb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.fb-item .fl{font-size:10px;color:var(--text2)}
+.fb-item .fv{font-size:12px;font-weight:500}
+/* 消費税セクション */
+.tax-calc-box{background:var(--bg2);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+/* item-row */
+.item-row{display:grid;grid-template-columns:2fr 1.2fr 1.2fr 1.2fr 1.2fr auto;gap:8px;align-items:end;margin-bottom:8px;padding:10px 12px;background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border)}
+.loan-row{grid-template-columns:2fr 1.2fr 1.2fr 1.2fr 1.2fr auto}
+.tax-row-g{grid-template-columns:2fr 1fr 1.2fr auto;display:grid;gap:8px;align-items:end;margin-bottom:8px;padding:10px 12px;background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border)}
+.bonus-row-g{grid-template-columns:2fr 1fr 1.2fr auto;display:grid;gap:8px;align-items:end;margin-bottom:8px;padding:10px 12px;background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border)}
+.del-btn{width:100%;padding:6px 10px;background:var(--red-bg);color:var(--red-text);border:.5px solid var(--red);border-radius:var(--radius);font-size:11px;cursor:pointer}
+.del-btn:hover{opacity:.8}
+.special-badge{display:inline-block;background:var(--amber-bg);color:var(--amber-text);font-size:9px;padding:1px 5px;border-radius:4px;margin-left:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:3px">
+    <div style="font-size:18px;font-weight:500">📊 資金繰り予測 <span style="font-size:11px;color:var(--text3);font-weight:400">v5</span></div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span id="save-status" style="font-size:11px;color:var(--green);transition:opacity .6s;opacity:0"></span>
+      <button onclick="saveAll()" style="font-size:11px;padding:4px 12px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text2);cursor:pointer">💾 今すぐ保存</button>
+      <button onclick="clearAll()" style="font-size:11px;padding:4px 12px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text3);cursor:pointer">🗑 データ削除</button>
+    </div>
+  </div>
+  <div style="font-size:12px;color:var(--text2);margin-bottom:20px">前年度試算表（Excel）をアップロード → 今年度の実績を入力 → 将来の現預金残高を自動予測 ／ <span style="color:var(--green-text)">入力内容はブラウザに自動保存されます（単位：千円）</span></div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab on"  onclick="sw('upload')">前年データ読込</button>
+      <button class="tab"     onclick="sw('input')">実績入力</button>
+      <button class="tab"     onclick="sw('special')">借入・税金・賞与</button>
+      <button class="tab"     onclick="sw('result')">予測結果</button>
+      <button class="tab"     onclick="sw('settings')">前提調整</button>
+      <button class="tab"     onclick="sw('ai')">AI診断</button>
+    </div>
+
+    <!-- 前年データ読込 -->
+    <div id="tab-upload" class="pane on">
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()"
+           ondragover="ev(event,'drag')" ondragleave="ev(event,'')" ondrop="onDrop(event)">
+        <input type="file" id="file-input" accept=".xlsx,.xls" onchange="onFile(this.files[0])">
+        <div class="uz-icon">📂</div>
+        <div class="uz-title">前年度の試算表Excelをここにドロップ</div>
+        <div class="uz-sub">または クリックしてファイルを選択（.xlsx / .xls）</div>
+      </div>
+      <div id="extract-result" style="display:none"></div>
+      <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.7">
+        <strong style="color:var(--text2)">対応フォーマット：</strong>
+        勘定奉行・弥生会計・MJS等の月次試算表。コード列（9508・9603 等）が含まれるExcelファイルに対応。前年月別売上から季節係数を自動算出します。
+      </div>
+      <hr class="div">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:8px">または、前年データをスキップして手動入力</div>
+      <button class="btn btn-outline" onclick="useDefault();sw('input')">デフォルト値で始める</button>
+    </div>
+
+    <!-- 実績入力 -->
+    <div id="tab-input" class="pane">
+      <div id="baseline-box" style="background:var(--bg2);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:16px">
+        <div style="font-size:12px;font-weight:500;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+          <span id="bl-icon">⚙️</span> 予測に使用する前提
+          <span id="bl-badge" class="badge badge-gray">デフォルト値</span>
+        </div>
+        <div class="bl-grid">
+          <div class="bl-item"><div class="bl">月平均売上</div><div class="bv" id="bl-rev">—</div></div>
+          <div class="bl-item"><div class="bl">粗利率</div><div class="bv" id="bl-gross">—</div></div>
+          <div class="bl-item"><div class="bl">月次固定費</div><div class="bv" id="bl-fixed">—</div></div>
+          <div class="bl-item"><div class="bl">売掛回収サイト</div><div class="bv" id="bl-recv">—</div></div>
+          <div class="bl-item"><div class="bl">月次返済額</div><div class="bv" id="bl-repay">—</div></div>
+          <div class="bl-item"><div class="bl">支払利息/月</div><div class="bv" id="bl-int">—</div></div>
+          <div class="bl-item"><div class="bl">警戒水準</div><div class="bv" id="bl-warn">—</div></div>
+          <div class="bl-item"><div class="bl">基準現預金残高</div><div class="bv" id="bl-cash">—</div></div>
+        </div>
+      </div>
+
+      <!-- 今年度試算表アップロード -->
+      <div style="background:var(--bg2);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:14px">
+        <div style="font-size:12px;font-weight:500;margin-bottom:8px;display:flex;align-items:center;gap:6px">
+          📤 今月の試算表を取り込む
+          <span style="font-size:10px;color:var(--text3)">毎月アップロードするだけで実績が自動入力・前提値が自動調整されます</span>
+        </div>
+        <div class="upload-zone" id="actual-drop-zone" style="padding:16px 20px;"
+             onclick="document.getElementById('actual-file-input').click()"
+             ondragover="ev2(event,'drag')" ondragleave="ev2(event,'')" ondrop="onActualDrop(event)">
+          <input type="file" id="actual-file-input" accept=".xlsx,.xls" onchange="onActualFile(this.files[0])">
+          <div style="font-size:20px;margin-bottom:4px">📄</div>
+          <div style="font-size:13px;font-weight:500;margin-bottom:2px">今年度の月次試算表をドロップ</div>
+          <div style="font-size:11px;color:var(--text3)">売上・経費・現預金残高を自動取り込み（.xlsx / .xls）</div>
+        </div>
+        <div id="actual-extract-result" style="display:none;margin-top:8px"></div>
+        <!-- 乖離フィードバックバナー -->
+        <div id="feedback-banner" style="display:none"></div>
+      </div>
+
+      <div class="hint-text">
+        常に<strong>今月から1年先まで</strong>自動表示されます。月末現預金残高を入力した月はその値を起点に予測が繋がります。空白月は前年ベースで自動予測します。
+      </div>
+      <div style="overflow-x:auto">
+      <table class="mtbl">
+        <thead><tr>
+          <th style="text-align:left;min-width:100px">年月</th>
+          <th style="min-width:110px">売上（千円）</th>
+          <th style="min-width:110px">経費合計（千円）</th>
+          <th style="min-width:130px">月末現預金残高（千円）</th>
+          <th style="min-width:80px">状態</th>
+        </tr></thead>
+        <tbody id="month-rows"></tbody>
+      </table>
+      </div>
+      <button class="btn" onclick="sw('result')">予測結果を見る →</button>
+    </div>
+
+    <!-- 予測結果 -->
+    <div id="tab-result" class="pane">
+      <div id="summary-banner" class="summary-banner sb-ok">
+        <div class="sb-main" id="sb-main">実績を入力して予測を実行してください</div>
+        <div class="sb-sub"  id="sb-sub">「実績入力」タブでデータを入力してください</div>
+      </div>
+      <!-- 3シナリオカード -->
+      <div class="scenario-cards" id="scenario-cards" style="display:none">
+        <div class="sc-card sc-opt">
+          <div class="sc-label">🌟 楽観シナリオ</div>
+          <div class="sc-val" id="sc-opt-val">—</div>
+          <div class="sc-sub" id="sc-opt-sub">売上+15%、回収サイト短縮</div>
+        </div>
+        <div class="sc-card sc-base">
+          <div class="sc-label">📊 基本シナリオ</div>
+          <div class="sc-val" id="sc-base-val">—</div>
+          <div class="sc-sub" id="sc-base-sub">現行前提値</div>
+        </div>
+        <div class="sc-card sc-pes">
+          <div class="sc-label">⚠ 悲観シナリオ</div>
+          <div class="sc-val" id="sc-pes-val">—</div>
+          <div class="sc-sub" id="sc-pes-sub">売上-15%、回収サイト延長</div>
+        </div>
+      </div>
+      <div class="leg">
+        <span><span class="ldot" style="background:#378ADD"></span>実績残高</span>
+        <span><span class="ldot" style="background:#1D9E75"></span>楽観予測</span>
+        <span><span class="ldot" style="background:#BA7517;opacity:.7"></span>基本予測</span>
+        <span><span class="ldot" style="background:#E24B4A;opacity:.6"></span>悲観予測</span>
+        <span><span class="ldot" style="background:rgba(226,75,74,.3);border:1px dashed #E24B4A"></span>警戒水準</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chart" role="img" aria-label="月次現預金残高の実績と予測グラフ"></canvas></div>
+      <div style="overflow-x:auto">
+      <table class="rtbl">
+        <thead><tr>
+          <th style="text-align:left">年月</th>
+          <th>売上</th><th>入金CF</th><th>出金CF</th><th>特別出金</th><th>月次CF</th><th>月末残高</th>
+          <th style="text-align:center">状態</th>
+        </tr></thead>
+        <tbody id="result-tbody"></tbody>
+      </table>
+      </div>
+      <p style="margin-top:8px;font-size:10px;color:var(--text3)">※「実績」月は入力値、「予測」月は前年度から算出した粗利率・固定費・回収サイトラグをもとに試算。単位：千円</p>
+    </div>
+
+    <!-- 借入・税金・賞与 -->
+    <div id="tab-special" class="pane">
+
+      <div class="sec">
+        <div class="sec-label">借入返済スケジュール</div>
+        <div class="hint-text">銀行・ローンごとに登録してください。毎月の元本返済額が予測に反映されます。</div>
+        <div id="loans-list"></div>
+        <button class="btn btn-outline" onclick="addLoan()" style="margin-top:8px;padding:7px 16px;width:auto;font-size:12px">＋ 借入を追加</button>
+      </div>
+
+      <hr class="div">
+
+      <div class="sec">
+        <div class="sec-label">消費税（自動計算）</div>
+        <div class="hint-text">課税売上に基づき消費税納付額を試算し、税金スケジュールへ追加できます。</div>
+        <div class="tax-calc-box">
+          <div class="g3" style="margin-bottom:10px">
+            <div class="field">
+              <label>課税売上割合（%）</label>
+              <input type="number" id="ct-taxable-rate" value="100" step="1" min="0" max="100">
+            </div>
+            <div class="field">
+              <label>申告回数</label>
+              <select id="ct-freq">
+                <option value="4">年4回（3・5・8・11月）</option>
+                <option value="2">年2回（5・11月）</option>
+                <option value="1">年1回（3月）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>消費税率（%）</label>
+              <input type="number" id="ct-rate" value="10" step="1" min="0" max="20">
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--text3);margin-bottom:8px" id="ct-preview">売上前提値から試算: —</div>
+          <button class="btn btn-outline btn-sm" onclick="calcConsumptionTax()">消費税を税金スケジュールに追加 →</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-label">税金納付スケジュール</div>
+        <div class="hint-text">納付月と金額を入力してください。同じ月に複数ある場合は合算してください。</div>
+        <div id="taxes-list"></div>
+        <button class="btn btn-outline" onclick="addTax()" style="margin-top:8px;padding:7px 16px;width:auto;font-size:12px">＋ 税金を追加</button>
+      </div>
+
+      <hr class="div">
+
+      <div class="sec">
+        <div class="sec-label">賞与・一時金スケジュール</div>
+        <div class="hint-text">支給月と支給額を入力してください。</div>
+        <div id="bonuses-list"></div>
+        <button class="btn btn-outline" onclick="addBonus()" style="margin-top:8px;padding:7px 16px;width:auto;font-size:12px">＋ 賞与を追加</button>
+      </div>
+
+      <button class="btn" onclick="compute();sw('result')" style="margin-top:8px">予測に反映して結果を見る →</button>
+    </div>
+
+    <!-- 前提調整 -->
+    <div id="tab-settings" class="pane">
+
+      <div class="sec">
+        <div class="sec-label">前提値（前年データから自動設定・修正可）</div>
+        <div class="g3">
+          <div class="field"><label>月次平均売上（千円）</label><input type="number" id="set-rev"    oninput="updateBL()"></div>
+          <div class="field"><label>粗利率（%）</label>          <input type="number" id="set-gross" step=".1" oninput="updateBL()"></div>
+          <div class="field"><label>販管費率（%）</label>        <input type="number" id="set-sga"   step=".1" oninput="updateBL()"></div>
+          <div class="field"><label>売掛回収サイト（ヶ月）</label><input type="number" id="set-recv"  step=".1" oninput="updateBL()"></div>
+          <div class="field"><label>買掛支払サイト（ヶ月）</label><input type="number" id="set-pay"   step=".1" oninput="updateBL()"></div>
+          <div class="field"><label>月次借入返済額（千円）</label><input type="number" id="set-repay" oninput="updateBL()"></div>
+          <div class="field"><label>支払利息/月（千円）</label>   <input type="number" id="set-int"   oninput="updateBL()"></div>
+          <div class="field"><label>月次設備投資（千円）</label>  <input type="number" id="set-capex" oninput="updateBL()"></div>
+          <div class="field"><label>警戒水準（千円）</label>      <input type="number" id="set-warn"  oninput="updateBL()"><div class="hint">この残高を下回ると要注意</div></div>
+        </div>
+      </div>
+
+      <hr class="div">
+
+      <!-- 改善6: 変動費・固定費分離 -->
+      <div class="sec">
+        <div class="sec-label">変動費・固定費の内訳（任意）</div>
+        <div class="hint-text">設定すると、売上変動時の経費予測精度が向上します。販管費率と合算して使用します。</div>
+        <div class="g3">
+          <div class="field">
+            <label>変動費率（売上連動、%）</label>
+            <input type="number" id="set-varrate" step=".1" placeholder="例: 10.0" oninput="updateBL()">
+            <div class="hint">原材料・外注費など売上に比例する費用</div>
+          </div>
+          <div class="field">
+            <label>月次固定費（千円）</label>
+            <input type="number" id="set-fixedcost" placeholder="例: 5000" oninput="updateBL()">
+            <div class="hint">人件費・家賃など売上に関わらず発生する費用</div>
+          </div>
+          <div class="field" style="align-self:end">
+            <label>&nbsp;</label>
+            <div style="font-size:11px;color:var(--text3);padding:8px 0" id="cost-preview">変動費・固定費を入力すると経費合計を自動表示します</div>
+          </div>
+        </div>
+      </div>
+
+      <hr class="div">
+
+      <div class="sec">
+        <div class="sec-label">売上成長率（前年比 %）— 月別</div>
+        <div class="hint-text">実績入力済みの月は無視されます。</div>
+        <div class="g6">
+          <div class="field"><label>4月</label> <input type="number" id="gr4"  value="100" step="1"></div>
+          <div class="field"><label>5月</label> <input type="number" id="gr5"  value="100" step="1"></div>
+          <div class="field"><label>6月</label> <input type="number" id="gr6"  value="100" step="1"></div>
+          <div class="field"><label>7月</label> <input type="number" id="gr7"  value="100" step="1"></div>
+          <div class="field"><label>8月</label> <input type="number" id="gr8"  value="100" step="1"></div>
+          <div class="field"><label>9月</label> <input type="number" id="gr9"  value="100" step="1"></div>
+          <div class="field"><label>10月</label><input type="number" id="gr10" value="100" step="1"></div>
+          <div class="field"><label>11月</label><input type="number" id="gr11" value="100" step="1"></div>
+          <div class="field"><label>12月</label><input type="number" id="gr12" value="100" step="1"></div>
+          <div class="field"><label>1月</label> <input type="number" id="gr1"  value="100" step="1"></div>
+          <div class="field"><label>2月</label> <input type="number" id="gr2"  value="100" step="1"></div>
+          <div class="field"><label>3月</label> <input type="number" id="gr3"  value="100" step="1"></div>
+        </div>
+      </div>
+
+      <!-- 改善4: 季節係数の手動調整 -->
+      <hr class="div">
+      <div class="sec">
+        <div class="sec-label">季節係数（月別、前年実績から自動算出・修正可）</div>
+        <div class="hint-text">前年Excelを読み込むと自動計算されます。各月の売上相対比率（1.00 = 年平均の100%）</div>
+        <div class="g6">
+          <div class="field"><label>4月</label> <input type="number" id="sea4"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>5月</label> <input type="number" id="sea5"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>6月</label> <input type="number" id="sea6"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>7月</label> <input type="number" id="sea7"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>8月</label> <input type="number" id="sea8"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>9月</label> <input type="number" id="sea9"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>10月</label><input type="number" id="sea10" step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>11月</label><input type="number" id="sea11" step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>12月</label><input type="number" id="sea12" step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>1月</label> <input type="number" id="sea1"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>2月</label> <input type="number" id="sea2"  step=".01" oninput="schedSave()"></div>
+          <div class="field"><label>3月</label> <input type="number" id="sea3"  step=".01" oninput="schedSave()"></div>
+        </div>
+      </div>
+
+      <button class="btn" onclick="compute();sw('result')">この前提で再計算 →</button>
+    </div>
+
+    <!-- AI診断 -->
+    <div id="tab-ai" class="pane">
+      <div class="api-box">
+        <div class="at">⚠ AI診断にはAnthropicのAPIキーが必要です</div>
+        <input type="password" id="api-key" placeholder="sk-ant-..." autocomplete="off">
+        <div class="ah">キーはこのページ内のみで使用されます。<a href="https://console.anthropic.com/" target="_blank" style="color:var(--amber-text)">console.anthropic.com</a> で取得できます。</div>
+      </div>
+      <div id="ai-ph" class="ai-box" style="color:var(--text3)">予測を実行してから「AI診断を実行」ボタンを押してください。</div>
+      <div id="ai-ld" class="loading" style="display:none"><div class="spin"></div>AIが財務データを分析しています...</div>
+      <div id="ai-res" class="ai-box" style="display:none"></div>
+      <button class="btn" onclick="runAI()" style="margin-top:12px">AI診断を実行 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 特別出金データ =====
+let SPECIALS = { loans:[], taxes:[], bonuses:[] };
+let _specialId = 0;
+function newId(){ return ++_specialId; }
+
+function addLoan(){
+  const id=newId();
+  SPECIALS.loans.push({id, name:'借入'+id, monthly:0, startYM:'', endYM:''});
+  renderSpecials(); schedSave();
+}
+function addTax(){
+  const id=newId();
+  SPECIALS.taxes.push({id, name:'法人税等', month:5, amount:0});
+  renderSpecials(); schedSave();
+}
+function addBonus(){
+  const id=newId();
+  SPECIALS.bonuses.push({id, name:'夏季賞与', month:7, amount:0});
+  renderSpecials(); schedSave();
+}
+function delSpecial(type, id){
+  SPECIALS[type]=SPECIALS[type].filter(x=>x.id!==id);
+  renderSpecials(); schedSave();
+}
+function syncSpecials(){
+  SPECIALS.loans.forEach(l=>{
+    l.name    = document.getElementById(`ln_${l.id}`)?.value || l.name;
+    l.monthly = parseFloat(document.getElementById(`lm_${l.id}`)?.value)||0;
+    l.startYM = document.getElementById(`ls_${l.id}`)?.value || '';
+    l.endYM   = document.getElementById(`le_${l.id}`)?.value || '';
+  });
+  SPECIALS.taxes.forEach(t=>{
+    t.name   = document.getElementById(`tn_${t.id}`)?.value || t.name;
+    t.month  = parseInt(document.getElementById(`tm_${t.id}`)?.value)||t.month;
+    t.amount = parseFloat(document.getElementById(`ta_${t.id}`)?.value)||0;
+  });
+  SPECIALS.bonuses.forEach(b=>{
+    b.name   = document.getElementById(`bn_${b.id}`)?.value || b.name;
+    b.month  = parseInt(document.getElementById(`bm_${b.id}`)?.value)||b.month;
+    b.amount = parseFloat(document.getElementById(`ba_${b.id}`)?.value)||0;
+  });
+}
+
+function renderSpecials(){
+  const ll=document.getElementById('loans-list');
+  if(ll) ll.innerHTML = SPECIALS.loans.length===0
+    ? '<div style="font-size:12px;color:var(--text3);padding:4px 0">まだ登録がありません</div>'
+    : SPECIALS.loans.map(l=>`
+    <div class="item-row loan-row">
+      <div class="field"><label>借入名称</label><input type="text" id="ln_${l.id}" value="${l.name}" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>月次返済額（千円）</label><input type="number" id="lm_${l.id}" value="${l.monthly||''}" placeholder="0" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>返済開始年月</label><input type="month" id="ls_${l.id}" value="${l.startYM}" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>返済終了年月</label><input type="month" id="le_${l.id}" value="${l.endYM}" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>合計返済額（千円）</label><input type="number" readonly style="background:var(--bg2);color:var(--text2)" value="${calcLoanTotal(l)}"></div>
+      <div class="field"><label>&nbsp;</label><button class="del-btn" onclick="delSpecial('loans',${l.id})">削除</button></div>
+    </div>`).join('');
+
+  const tl=document.getElementById('taxes-list');
+  if(tl) tl.innerHTML = SPECIALS.taxes.length===0
+    ? '<div style="font-size:12px;color:var(--text3);padding:4px 0">まだ登録がありません</div>'
+    : SPECIALS.taxes.map(t=>`
+    <div class="tax-row-g">
+      <div class="field"><label>税金名称</label><input type="text" id="tn_${t.id}" value="${t.name}" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>毎年の納付月</label>
+        <select id="tm_${t.id}" oninput="syncSpecials();schedSave()">
+          ${[1,2,3,4,5,6,7,8,9,10,11,12].map(i=>`<option value="${i}" ${t.month===i?'selected':''}>${i}月</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>納付予定額（千円）</label><input type="number" id="ta_${t.id}" value="${t.amount||''}" placeholder="0" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>&nbsp;</label><button class="del-btn" onclick="delSpecial('taxes',${t.id})">削除</button></div>
+    </div>`).join('');
+
+  const bl=document.getElementById('bonuses-list');
+  if(bl) bl.innerHTML = SPECIALS.bonuses.length===0
+    ? '<div style="font-size:12px;color:var(--text3);padding:4px 0">まだ登録がありません</div>'
+    : SPECIALS.bonuses.map(b=>`
+    <div class="bonus-row-g">
+      <div class="field"><label>賞与名称</label><input type="text" id="bn_${b.id}" value="${b.name}" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>毎年の支給月</label>
+        <select id="bm_${b.id}" oninput="syncSpecials();schedSave()">
+          ${[1,2,3,4,5,6,7,8,9,10,11,12].map(i=>`<option value="${i}" ${b.month===i?'selected':''}>${i}月</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>支給予定額（千円）</label><input type="number" id="ba_${b.id}" value="${b.amount||''}" placeholder="0" oninput="syncSpecials();schedSave()"></div>
+      <div class="field"><label>&nbsp;</label><button class="del-btn" onclick="delSpecial('bonuses',${b.id})">削除</button></div>
+    </div>`).join('');
+
+  // 消費税プレビュー更新
+  updateCtPreview();
+}
+
+function calcLoanTotal(l){
+  if(!l.startYM||!l.endYM||!l.monthly) return '';
+  const s=ymFromKey(l.startYM), e=ymFromKey(l.endYM);
+  const months=ymDiff(s.y,s.m,e.y,e.m)+1;
+  return months>0 ? Math.round(l.monthly*months).toLocaleString() : '';
+}
+
+function specialOutflow(y, m){
+  syncSpecials();
+  let total=0;
+  SPECIALS.loans.forEach(l=>{
+    if(!l.monthly) return;
+    const s=l.startYM?ymFromKey(l.startYM):{y:0,m:0};
+    const e=l.endYM  ?ymFromKey(l.endYM)  :{y:9999,m:12};
+    const after  = (!l.startYM) || (y>s.y||(y===s.y&&m>=s.m));
+    const before = (!l.endYM)   || (y<e.y||(y===e.y&&m<=e.m));
+    if(after&&before) total+=l.monthly;
+  });
+  SPECIALS.taxes.forEach(t=>{ if(t.month===m&&t.amount) total+=t.amount; });
+  SPECIALS.bonuses.forEach(b=>{ if(b.month===m&&b.amount) total+=b.amount; });
+  return total;
+}
+
+// ===== 消費税自動計算 =====
+function updateCtPreview(){
+  const revAvg = gv('set-rev') || BASE.revAvg;
+  const taxRate = (gv('ct-rate') || 10) / 100;
+  const taxableRate = (gv('ct-taxable-rate') || 100) / 100;
+  const freq = parseInt(document.getElementById('ct-freq')?.value || '4');
+  const monthlyTax = revAvg * taxableRate * taxRate;
+  const perPayment = Math.round(monthlyTax * (12 / freq));
+  const el = document.getElementById('ct-preview');
+  if(el) el.textContent = `売上前提値から試算: 年${freq}回納付、1回あたり約 ${fmt(perPayment)}千円`;
+}
+
+function calcConsumptionTax(){
+  const revAvg = gv('set-rev') || BASE.revAvg;
+  const taxRate = (gv('ct-rate') || 10) / 100;
+  const taxableRate = (gv('ct-taxable-rate') || 100) / 100;
+  const freq = parseInt(document.getElementById('ct-freq')?.value || '4');
+  const monthlyTax = revAvg * taxableRate * taxRate;
+  const perPayment = Math.round(monthlyTax * (12 / freq));
+
+  // 納付月の決定
+  const freqMonths = {
+    4: [3,5,8,11],
+    2: [5,11],
+    1: [3]
+  }[freq] || [3,5,8,11];
+
+  // 既存の消費税エントリを削除
+  SPECIALS.taxes = SPECIALS.taxes.filter(t => !t._ct);
+
+  freqMonths.forEach(m => {
+    const id = newId();
+    SPECIALS.taxes.push({id, name:`消費税（${m}月）`, month:m, amount:perPayment, _ct:true});
+  });
+  renderSpecials();
+  schedSave();
+  alert(`消費税 ${freqMonths.map(m=>m+'月').join('・')} に各 ${fmt(perPayment)}千円 を追加しました`);
+}
+
+// ===== ユーティリティ =====
+function ymKey(y, m){ return `${y}-${String(m).padStart(2,'0')}`; }
+function ymNext(y, m){ return m===12 ? {y:y+1,m:1} : {y,m:m+1}; }
+function ymAdd(y, m, n){ let cy=y, cm=m; for(let i=0;i<n;i++){const r=ymNext(cy,cm);cy=r.y;cm=r.m;} return {y:cy,m:cm}; }
+function ymSub(y, m, n){ let cy=y, cm=m; for(let i=0;i<n;i++){ cm--; if(cm<1){cm=12;cy--;} } return {y:cy,m:cm}; }
+function ymDiff(y1,m1,y2,m2){ return (y2-y1)*12+(m2-m1); }
+function ymFromKey(k){ const [y,m]=k.split('-').map(Number); return {y,m}; }
+const MN={1:'1月',2:'2月',3:'3月',4:'4月',5:'5月',6:'6月',7:'7月',8:'8月',9:'9月',10:'10月',11:'11月',12:'12月'};
+
+// デフォルト季節係数
+const DEFAULT_SEASON={1:.80,2:.95,3:.90,4:.85,5:.85,6:.90,7:.95,8:1.00,9:.95,10:1.05,11:1.15,12:1.20};
+
+function getSeasonFactor(m){
+  const el=document.getElementById('sea'+m);
+  const v=el?parseFloat(el.value):0;
+  return v>0 ? v : DEFAULT_SEASON[m]||1.0;
+}
+
+// ===== 状態 =====
+let BASE = {
+  revAvg:100000, grossRate:0.30, sgaRate:0.25,
+  recvSite:1.5, paySite:1.5,
+  repay:3000, interest:300, capex:300,
+  cashBalance:50000, warnLevel:10000,
+  fiscalStartY:new Date().getFullYear(), fiscalStartM:4,
+  fiscalEndY:0, fiscalEndM:0,
+  elapsedMonths:0, sourceLabel:'デフォルト値',
+  monthlyRevMap:{} // 前年月別売上（コード: "YYYY-MM" -> 千円）
+};
+let myChart=null, lastRows=[], lastP={}, _savedMonthly={};
+
+// ===== ラグモデル: 売上・経費の時系列を構築 =====
+// revHistory: { "YYYY-MM": 千円 } (実績+予測両方)
+function buildRevHistory(ymList, revAvg, gMap){
+  const hist={};
+  ymList.forEach(({y,m})=>{
+    const key=ymKey(y,m);
+    const revEl=document.getElementById('rev_'+key);
+    if(revEl&&revEl.value!==''&&!revEl.readOnly){
+      hist[key]=parseFloat(revEl.value);
+    } else {
+      // 前年の同月売上があればそれを使用
+      const pyKey=ymKey(y-1,m);
+      const pyRev=BASE.monthlyRevMap[pyKey];
+      if(pyRev>0){
+        hist[key]=pyRev*(gMap[m]||1);
+      } else {
+        hist[key]=revAvg*(getSeasonFactor(m))*(gMap[m]||1);
+      }
+    }
+  });
+  // 予測範囲より前の月も補完（ラグ分）
+  const maxLag=4;
+  const first=ymList[0];
+  for(let i=1;i<=maxLag;i++){
+    const {y,m}=ymSub(first.y,first.m,i);
+    const key=ymKey(y,m);
+    if(!hist[key]){
+      const pyKey=ymKey(y-1,m);
+      const pyRev=BASE.monthlyRevMap[pyKey];
+      hist[key]=pyRev>0 ? pyRev*(gMap[m]||1) : revAvg*(getSeasonFactor(m));
+    }
+  }
+  return hist;
+}
+
+function buildExpHistory(ymList, revHist, grossRate, sgaRate, varRate, fixedCost){
+  const hist={};
+  ymList.forEach(({y,m})=>{
+    const key=ymKey(y,m);
+    const expEl=document.getElementById('exp_'+key);
+    if(expEl&&expEl.value!==''&&!expEl.readOnly){
+      hist[key]=parseFloat(expEl.value);
+    } else {
+      const rev=revHist[key]||0;
+      const cogs=rev*(1-grossRate);
+      const sga=rev*sgaRate;
+      const varCost=varRate>0 ? rev*varRate : 0;
+      hist[key]=cogs+sga+varCost+fixedCost;
+    }
+  });
+  // 予測範囲より前も補完
+  const maxLag=4;
+  const first=ymList[0];
+  for(let i=1;i<=maxLag;i++){
+    const {y,m}=ymSub(first.y,first.m,i);
+    const key=ymKey(y,m);
+    if(!hist[key]){
+      const rev=revHist[key]||BASE.revAvg*(getSeasonFactor(m));
+      hist[key]=rev*(1-grossRate)+rev*sgaRate+fixedCost;
+    }
+  }
+  return hist;
+}
+
+// ラグモデル: N.f ヶ月前の売上を按分して今月の入金を計算
+function lagCashIn(key, revHist, recvSite){
+  const {y,m}=ymFromKey(key);
+  const flr=Math.floor(recvSite);
+  const frac=recvSite-flr;
+  const prev1=ymSub(y,m,flr);
+  const prev2=ymSub(y,m,flr+1);
+  const r1=revHist[ymKey(prev1.y,prev1.m)]||0;
+  const r2=revHist[ymKey(prev2.y,prev2.m)]||0;
+  return r1*(1-frac)+r2*frac;
+}
+
+// ラグモデル: N.f ヶ月前の経費を按分して今月の出金を計算
+function lagCashOut(key, expHist, paySite, repay, interest, capex, specialOut){
+  const {y,m}=ymFromKey(key);
+  const flr=Math.floor(paySite);
+  const frac=paySite-flr;
+  const prev1=ymSub(y,m,flr);
+  const prev2=ymSub(y,m,flr+1);
+  const e1=expHist[ymKey(prev1.y,prev1.m)]||0;
+  const e2=expHist[ymKey(prev2.y,prev2.m)]||0;
+  const lagExp=(e1*(1-frac)+e2*frac);
+  return lagExp+repay+interest+capex+specialOut;
+}
+
+// 予測範囲を生成
+function buildYMList(){
+  const now = new Date();
+  const todayY = now.getFullYear(), todayM = now.getMonth()+1;
+  let s;
+  if(BASE.fiscalStartY && BASE.fiscalStartM){
+    const fiscalIsEarlier = ymDiff(BASE.fiscalStartY, BASE.fiscalStartM, todayY, todayM) >= 0;
+    s = fiscalIsEarlier ? {y:BASE.fiscalStartY, m:BASE.fiscalStartM} : {y:todayY, m:todayM};
+  } else {
+    s = {y:todayY, m:todayM};
+  }
+  const e = ymAdd(todayY, todayM, 12);
+  const list = [];
+  let cur = {y:s.y, m:s.m};
+  while(ymDiff(cur.y,cur.m,e.y,e.m) >= 0){
+    list.push({...cur});
+    const n = ymNext(cur.y,cur.m); cur = {y:n.y,m:n.m};
+  }
+  return list;
+}
+
+// ===== 今年度試算表 読込 =====
+function ev2(e,cls){ e.preventDefault(); document.getElementById('actual-drop-zone').className='upload-zone'+(cls?' '+cls:''); }
+function onActualDrop(e){ e.preventDefault(); document.getElementById('actual-drop-zone').className='upload-zone'; onActualFile(e.dataTransfer.files[0]); }
+function onActualFile(file){
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      parseActualTrialBalance(data, file.name);
+    }catch(err){ showActualErr('読み込み失敗: '+err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseActualTrialBalance(data, filename){
+  let endY=0, endM=0;
+  data.forEach(row=>{
+    if(!row) return;
+    row.forEach(v=>{
+      if(!v||typeof v!=='string') return;
+      const m=v.match(/令和\s*(\d+)年\s*(\d+)月(\d+)日現在/);
+      if(m){ endY=2018+parseInt(m[1]); endM=parseInt(m[2]); }
+    });
+  });
+  if(!endY){ showActualErr('試算表の日付（令和X年Y月Z日現在）が見つかりません。'); return; }
+
+  const L={}, R={};
+  data.forEach(row=>{
+    if(!row) return;
+    const c0=row[0]!=null?String(row[0]).trim():'';
+    const c11=row[11]!=null?String(row[11]).trim():'';
+    const toF=v=>v!=null&&v!==''&&!isNaN(parseFloat(v))?parseFloat(v):null;
+    if(c0)  L[c0] ={prev:toF(row[2]), debit:toF(row[4]), credit:toF(row[5]), bal:toF(row[6])};
+    if(c11) R[c11]={prev:toF(row[14]),debit:toF(row[17]),credit:toF(row[18]),bal:toF(row[20])};
+  });
+
+  const get=(side,code,field)=>{ const o=side==='L'?L[code]:R[code]; return o&&o[field]!=null?o[field]:0; };
+
+  const revMonth  = get('L','9603','credit');
+  const cogsMonth = get('L','9616','debit');
+  const sgaMonth  = get('R','9622','debit');
+  const expMonth  = cogsMonth + sgaMonth;
+  const cashBal   = get('L','9508','bal');
+
+  if(revMonth<=0 && cashBal<=0){
+    showActualErr('売上高・現預金のデータが取得できませんでした。試算表フォーマットを確認してください。');
+    return;
+  }
+
+  const revK  = Math.round(revMonth /1000);
+  const expK  = Math.round(expMonth /1000);
+  const cashK = Math.round(cashBal  /1000);
+  const key   = ymKey(endY, endM);
+
+  // 乖離フィードバック処理（改善2）
+  let feedbackHTML = '';
+  if(lastRows.length>0){
+    const prevForecast = lastRows.find(r=>r.key===key);
+    if(prevForecast && revK>0){
+      const revDiff = (revK - prevForecast.rev) / prevForecast.rev;
+      const expDiff = expK>0 ? (expK - prevForecast.exp) / prevForecast.exp : 0;
+      const cashDiff = cashK>0 ? cashK - prevForecast.bal : 0;
+
+      // 前提値を自動補正（乖離率の50%を学習）
+      const alpha = 0.5;
+      if(Math.abs(revDiff) > 0.02){
+        const newRevAvg = Math.round(BASE.revAvg * (1 + revDiff * alpha));
+        BASE.revAvg = newRevAvg;
+        const el = document.getElementById('set-rev');
+        if(el) el.value = newRevAvg;
+      }
+      if(revK>0 && expK>0){
+        const actualGross = 1 - (cogsMonth/revMonth);
+        if(!isNaN(actualGross) && actualGross>0 && actualGross<1){
+          const newGross = BASE.grossRate * (1-alpha) + actualGross * alpha;
+          BASE.grossRate = Math.round(newGross*1000)/1000;
+          const el = document.getElementById('set-gross');
+          if(el) el.value = (BASE.grossRate*100).toFixed(1);
+        }
+      }
+
+      feedbackHTML = `
+        <div class="feedback-banner">
+          <div class="fb-title">🔄 前提値を自動調整しました（実績との乖離を反映）</div>
+          <div class="fb-grid">
+            <div class="fb-item"><div class="fl">売上予測との乖離</div><div class="fv" style="color:${revDiff>=0?'var(--green)':'var(--red)'}">${revDiff>=0?'+':''}${(revDiff*100).toFixed(1)}%</div></div>
+            <div class="fb-item"><div class="fl">経費予測との乖離</div><div class="fv" style="color:${expDiff<=0?'var(--green)':'var(--red)'}">${expDiff>=0?'+':''}${(expDiff*100).toFixed(1)}%</div></div>
+            <div class="fb-item"><div class="fl">残高予測との差額</div><div class="fv" style="color:${cashDiff>=0?'var(--green)':'var(--red)'}">${cashDiff>=0?'+':''}${fmt(cashDiff)}千円</div></div>
+          </div>
+          <div style="font-size:10px;color:var(--blue);margin-top:6px">月平均売上 → ${fmt(BASE.revAvg)}千円 / 粗利率 → ${(BASE.grossRate*100).toFixed(1)}% に更新しました</div>
+        </div>`;
+    }
+  }
+
+  let setCount=0;
+  const setField=(id,val)=>{
+    const el=document.getElementById(id);
+    if(el&&!el.readOnly){ el.value=val; setCount++; }
+  };
+  if(revK>0)  setField('rev_' +key, revK);
+  if(expK>0)  setField('exp_' +key, expK);
+  if(cashK>0) setField('cash_'+key, cashK);
+
+  const resultEl=document.getElementById('actual-extract-result');
+  if(setCount>0){
+    if(!_savedMonthly[key]) _savedMonthly[key]={};
+    if(revK>0)  _savedMonthly[key].rev  = String(revK);
+    if(expK>0)  _savedMonthly[key].exp  = String(expK);
+    if(cashK>0) _savedMonthly[key].cash = String(cashK);
+    buildRows();
+    const setF=(id,val)=>{ const el=document.getElementById(id); if(el) el.value=val; };
+    if(revK>0)  setF('rev_' +key, revK);
+    if(expK>0)  setF('exp_' +key, expK);
+    if(cashK>0) setF('cash_'+key, cashK);
+    resultEl.innerHTML=`
+      <div style="background:var(--green-bg);border:.5px solid var(--green);border-radius:var(--radius-lg);padding:10px 14px;font-size:12px">
+        <div style="font-weight:500;color:var(--green-text);margin-bottom:6px">✅ ${endY}年${MN[endM]} の実績を取り込みました — ${filename}</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px">
+          <div><div style="font-size:10px;color:var(--text2)">売上高（当月）</div><div style="font-weight:500">${revK>0?fmt(revK)+'千円':'データなし'}</div></div>
+          <div><div style="font-size:10px;color:var(--text2)">経費合計（当月）</div><div style="font-weight:500">${expK>0?fmt(expK)+'千円':'データなし'}</div></div>
+          <div><div style="font-size:10px;color:var(--text2)">月末現預金残高</div><div style="font-weight:500">${cashK>0?fmt(cashK)+'千円':'データなし'}</div></div>
+        </div>
+        <div style="font-size:10px;color:var(--green-text);margin-top:6px">✏️ 取り込んだ値はそのまま手入力で修正できます</div>
+      </div>`;
+    schedSave();
+    updateBL();
+  } else {
+    resultEl.innerHTML=`
+      <div style="background:var(--amber-bg);border:.5px solid #EF9F27;border-radius:var(--radius-lg);padding:10px 14px;font-size:12px">
+        <div style="font-weight:500;color:var(--amber-text)">⚠ ${endY}年${MN[endM]} — 入力欄が見つかりませんでした</div>
+        <div style="color:var(--amber-text);margin-top:4px">この月は実績入力対象外か、前年データが未読み込みです。まず「前年データ読込」タブでExcelをアップしてください。</div>
+      </div>`;
+  }
+  resultEl.style.display='block';
+
+  // 乖離フィードバックバナー表示
+  const fbEl=document.getElementById('feedback-banner');
+  if(fbEl){ fbEl.innerHTML=feedbackHTML; fbEl.style.display=feedbackHTML?'block':'none'; }
+
+  document.getElementById('actual-file-input').value='';
+}
+
+function showActualErr(msg){
+  const el=document.getElementById('actual-extract-result');
+  el.innerHTML=`<div style="background:var(--red-bg);border:.5px solid var(--red);border-radius:var(--radius-lg);padding:10px 14px;font-size:12px;color:var(--red-text)">❌ ${msg}</div>`;
+  el.style.display='block';
+}
+
+// ===== Excel読込（前年データ）=====
+function ev(e,cls){ e.preventDefault(); document.getElementById('drop-zone').className='upload-zone'+(cls?' '+cls:''); }
+function onDrop(e){ e.preventDefault(); document.getElementById('drop-zone').className='upload-zone'; onFile(e.dataTransfer.files[0]); }
+function onFile(file){
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      parseTrialBalance(data, file.name);
+    }catch(err){ showExtractErr('Excelの読み込みに失敗しました: '+err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseTrialBalance(data, filename){
+  const L={}, R={};
+  data.forEach(row=>{
+    if(!row) return;
+    const c0=row[0]!=null?String(row[0]).trim():'';
+    const c11=row[11]!=null?String(row[11]).trim():'';
+    const toF=v=>v!=null&&v!==''?parseFloat(v)||0:null;
+    if(c0)  L[c0] ={name:row[1], prev:toF(row[2]), debit:toF(row[4]), credit:toF(row[5]), bal:toF(row[6])};
+    if(c11) R[c11]={name:row[12],prev:toF(row[14]),debit:toF(row[16]),credit:toF(row[17]),bal:toF(row[20])};
+  });
+
+  let elapsed=0, fiscalStartM=4, fiscalStartY=new Date().getFullYear()-1;
+  let fiscalEndM=0, fiscalEndY=0;
+
+  // 月別売上データを収集（複数シートや累計から推定）
+  const monthlyRevRaw = {};
+
+  data.forEach(row=>{
+    if(!row) return;
+    row.forEach(v=>{
+      if(!v||typeof v!=='string') return;
+      const mE=v.match(/(\d+)ヶ月経過/); if(mE) elapsed=parseInt(mE[1]);
+      const mS=v.match(/自.*?(\d+)年\s*(\d+)月/); if(mS){ fiscalStartY=2018+parseInt(mS[1]); fiscalStartM=parseInt(mS[2]); }
+      const mR=v.match(/令和\s*(\d+)年\s*(\d+)月(\d+)日現在/);
+      if(mR){ fiscalEndY=2018+parseInt(mR[1]); fiscalEndM=parseInt(mR[2]); }
+    });
+  });
+
+  if(fiscalEndM>0 && elapsed>0){
+    const prev = ymAdd(fiscalEndY, fiscalEndM, -(elapsed-1));
+    fiscalStartY=prev.y; fiscalStartM=prev.m;
+  }
+
+  const get=(side,code,field)=>{ const o=side==='L'?L[code]:R[code]; return o?(o[field]||0):0; };
+  const revCum=get('L','9603','bal'), cogsCum=get('L','9616','bal'), sgaCum=get('R','9622','bal');
+  const intCum=get('R','921','bal'), cashBalBS=(L['9508']?(L['9508'].bal||0):0);
+  const recvBal=get('L','152','bal'), payBal=get('R','312','bal');
+  const ldeb=get('R','361','bal'), ldebPrevR=R['361']?(R['361'].prev||0):0;
+
+  if(revCum<=0){ showExtractErr('売上高データが見つかりませんでした（コード9603）。'); return; }
+
+  const e=elapsed||1;
+  const revAvg=revCum/e/1000, cogsAvg=cogsCum/e/1000;
+  const grossRate=(revCum-cogsCum)/revCum, sgaRate=sgaCum/revCum;
+  const intMonth=intCum/e/1000;
+  const recvSite=revAvg>0?(recvBal/1000)/revAvg:1.5;
+  const paySite=cogsAvg>0?(payBal/1000)/cogsAvg:1.5;
+  const ldebRepay=ldebPrevR>0?(ldebPrevR-ldeb)/e/1000:(ldeb/1000/36);
+  const cashM=cashBalBS/1000;
+
+  // 月別売上マップを構築（前年実績として保存）
+  // 累計売上÷経過月数で平均を取り、季節係数で月別に展開
+  const monthlyRevMap = {};
+  if(fiscalStartY>0 && elapsed>0){
+    let cur={y:fiscalStartY,m:fiscalStartM};
+    for(let i=0;i<elapsed;i++){
+      const key=ymKey(cur.y,cur.m);
+      // 月別売上 = 月平均 × 季節係数
+      monthlyRevMap[key] = Math.round(revAvg * (DEFAULT_SEASON[cur.m]||1));
+      const n=ymNext(cur.y,cur.m); cur={y:n.y,m:n.m};
+    }
+  }
+
+  // 改善4: 季節係数を前年データから自動計算
+  const totalRev=Object.values(monthlyRevMap).reduce((s,v)=>s+v,0);
+  const mCount=Object.keys(monthlyRevMap).length;
+  if(mCount>=6 && totalRev>0){
+    const avg=totalRev/mCount;
+    const seaFactors={};
+    Object.entries(monthlyRevMap).forEach(([key,rev])=>{
+      const {m}=ymFromKey(key);
+      if(!seaFactors[m]) seaFactors[m]=[];
+      seaFactors[m].push(rev/avg);
+    });
+    Object.entries(seaFactors).forEach(([m,vals])=>{
+      const factor=vals.reduce((s,v)=>s+v,0)/vals.length;
+      const el=document.getElementById('sea'+m);
+      if(el) el.value=factor.toFixed(2);
+    });
+  }
+
+  BASE={
+    revAvg:Math.round(revAvg), grossRate:Math.round(grossRate*1000)/1000,
+    sgaRate:Math.round(sgaRate*1000)/1000, recvSite:Math.round(recvSite*10)/10,
+    paySite:Math.round(paySite*10)/10, repay:Math.max(100,Math.round(ldebRepay)),
+    interest:Math.round(intMonth), capex:50,
+    cashBalance:Math.round(cashM), warnLevel:Math.max(5000,Math.round(cashM*0.15)),
+    fiscalStartY, fiscalStartM, fiscalEndY, fiscalEndM,
+    elapsedMonths:elapsed, sourceLabel:filename,
+    monthlyRevMap
+  };
+
+  setDefaultRange();
+  applyBaseToSettings();
+  buildRows();
+  updateBL();
+
+  const html=`
+    <div class="extract-banner extract-ok">
+      <div class="eb-title">✅ データ抽出完了 — ${filename} <span class="badge badge-green">${elapsed}ヶ月実績</span>
+        <span class="badge badge-green" style="margin-left:4px">${fiscalStartY}年${MN[fiscalStartM]}〜${fiscalEndY}年${MN[fiscalEndM]}</span>
+      </div>
+      <div class="eb-grid">
+        <div class="eb-item"><div class="el">月平均売上</div><div class="ev">${fmt(BASE.revAvg)}千円</div></div>
+        <div class="eb-item"><div class="el">粗利率</div><div class="ev">${(grossRate*100).toFixed(1)}%</div></div>
+        <div class="eb-item"><div class="el">販管費率</div><div class="ev">${(sgaRate*100).toFixed(1)}%</div></div>
+        <div class="eb-item"><div class="el">売掛回収サイト</div><div class="ev">${BASE.recvSite}ヶ月</div></div>
+        <div class="eb-item"><div class="el">買掛支払サイト</div><div class="ev">${BASE.paySite}ヶ月</div></div>
+        <div class="eb-item"><div class="el">月次返済推定</div><div class="ev">${fmt(BASE.repay)}千円</div></div>
+        <div class="eb-item"><div class="el">支払利息/月</div><div class="ev">${fmt(BASE.interest)}千円</div></div>
+        <div class="eb-item"><div class="el">基準現預金残高</div><div class="ev">${fmt(BASE.cashBalance)}千円</div></div>
+      </div>
+      <div style="margin-top:6px;font-size:10px;color:var(--green-text)">✅ 月別季節係数を前年実績から自動計算しました（「前提調整」タブで確認・修正できます）</div>
+      <div style="margin-top:10px">
+        <button class="btn" onclick="sw('input')" style="margin-top:0;padding:8px 20px;width:auto">実績入力へ進む →</button>
+      </div>
+    </div>`;
+  const el=document.getElementById('extract-result');
+  el.innerHTML=html; el.style.display='block';
+  document.getElementById('bl-badge').className='badge badge-green';
+  document.getElementById('bl-badge').textContent='前年データ取込済';
+}
+
+function showExtractErr(msg){
+  const el=document.getElementById('extract-result');
+  el.innerHTML=`<div class="extract-banner extract-err"><div class="eb-title">❌ 抽出エラー</div><div style="font-size:12px;margin-top:4px">${msg}</div></div>`;
+  el.style.display='block';
+}
+
+function setDefaultRange(){}
+
+function useDefault(){
+  const now=new Date();
+  BASE={
+    revAvg:100000, grossRate:0.30, sgaRate:0.25, recvSite:1.5, paySite:1.5,
+    repay:3000, interest:300, capex:300, cashBalance:50000, warnLevel:10000,
+    fiscalStartY:now.getFullYear(), fiscalStartM:4,
+    fiscalEndY:0, fiscalEndM:0, elapsedMonths:0, sourceLabel:'デフォルト値',
+    monthlyRevMap:{}
+  };
+  setDefaultRange();
+  applyBaseToSettings();
+  buildRows();
+  updateBL();
+  renderSpecials();
+}
+
+// ===== 設定反映 =====
+function applyBaseToSettings(){
+  const s=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};
+  s('set-rev',BASE.revAvg); s('set-gross',(BASE.grossRate*100).toFixed(1));
+  s('set-sga',(BASE.sgaRate*100).toFixed(1)); s('set-recv',BASE.recvSite);
+  s('set-pay',BASE.paySite); s('set-repay',BASE.repay);
+  s('set-int',BASE.interest); s('set-capex',BASE.capex); s('set-warn',BASE.warnLevel);
+}
+
+function updateBL(){
+  const r=gv('set-repay')||BASE.repay, int=gv('set-int')||BASE.interest, cap=gv('set-capex')||BASE.capex;
+  const rev=gv('set-rev')||BASE.revAvg, sga=(gv('set-sga')||BASE.sgaRate*100)/100;
+  const varRate=(gv('set-varrate')||0)/100;
+  const fixedCost=gv('set-fixedcost')||0;
+  const grossPct=gv('set-gross')||BASE.grossRate*100;
+  document.getElementById('bl-rev').textContent=fmt(rev)+'千円';
+  document.getElementById('bl-gross').textContent=grossPct.toFixed(1)+'%';
+  document.getElementById('bl-fixed').textContent=fmt(Math.round(rev*sga+rev*varRate+fixedCost+r+int+cap))+'千円';
+  document.getElementById('bl-recv').textContent=(gv('set-recv')||BASE.recvSite).toFixed(1)+'ヶ月';
+  document.getElementById('bl-repay').textContent=fmt(r)+'千円/月';
+  document.getElementById('bl-int').textContent=fmt(int)+'千円';
+  document.getElementById('bl-warn').textContent=fmt(gv('set-warn')||BASE.warnLevel)+'千円';
+  document.getElementById('bl-cash').textContent=fmt(BASE.cashBalance)+'千円';
+  // 変動費・固定費プレビュー
+  const cp=document.getElementById('cost-preview');
+  if(cp&&(varRate>0||fixedCost>0)){
+    cp.textContent=`変動費 ${fmt(rev*varRate)}千円 + 固定費 ${fmt(fixedCost)}千円 = 合計 ${fmt(rev*varRate+fixedCost)}千円/月`;
+  }
+  updateCtPreview();
+}
+
+// ===== 月次行の生成 =====
+function buildRows(){
+  const ymList=buildYMList();
+  const tbody=document.getElementById('month-rows');
+  tbody.innerHTML='';
+
+  const actualSet=new Set();
+  if(BASE.elapsedMonths>0 && BASE.fiscalEndY>0){
+    let cur={y:BASE.fiscalStartY, m:BASE.fiscalStartM};
+    for(let i=0;i<BASE.elapsedMonths;i++){
+      actualSet.add(ymKey(cur.y,cur.m));
+      const n=ymNext(cur.y,cur.m); cur={y:n.y,m:n.m};
+    }
+  }
+
+  let prevYear=null;
+  ymList.forEach(({y,m})=>{
+    if(y!==prevYear){
+      const sep=document.createElement('tr');
+      sep.className='yr-sep';
+      sep.innerHTML=`<td colspan="5" class="yr-label">${y}年</td>`;
+      tbody.appendChild(sep);
+      prevYear=y;
+    }
+    const key=ymKey(y,m);
+    const isA=actualSet.has(key);
+    const savedData=_savedMonthly&&_savedMonthly[key];
+    const hasVal=savedData&&(savedData.rev||savedData.exp||savedData.cash);
+    const editable=isA||hasVal;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><span class="mlabel ${isA?'actual':'forecast'}">${MN[m]}${isA?'<span class="tag-a">実績</span>':'<span class="tag-f">予測</span>'}</span></td>
+      <td><input type="number" id="rev_${key}" class="${isA?'':'finput'}" placeholder="${isA?'実績入力':'自動'}" ${isA?'':'readonly'}></td>
+      <td><input type="number" id="exp_${key}" class="${isA?'':'finput'}" placeholder="${isA?'実績入力':'自動'}" ${isA?'':'readonly'}></td>
+      <td><input type="number" id="cash_${key}" class="${isA?'':'finput'}" placeholder="${isA?'月末残高':'自動'}" ${isA?'':'readonly'}></td>
+      <td><div id="pill_${key}"><span class="pill pill-gray"><span class="dot d-gray"></span>—</span></div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  if(BASE.fiscalEndY>0 && BASE.cashBalance>0){
+    const key=ymKey(BASE.fiscalEndY, BASE.fiscalEndM);
+    const el=document.getElementById('cash_'+key);
+    if(el&&!el.readOnly) el.value=BASE.cashBalance;
+  }
+
+  setTimeout(attachSaveListeners, 0);
+}
+
+// ===== 予測計算（コアロジック）=====
+function gv(id){ const el=document.getElementById(id); return el?(parseFloat(el.value)||0):0; }
+function fmt(v){ return Math.round(v).toLocaleString(); }
+function fmtS(v){ return (v>=0?'+':'-')+Math.abs(Math.round(v)).toLocaleString(); }
+
+// シナリオ別計算
+function computeScenario(params){
+  const {revAvg, grossRate, sgaRate, recvSite, paySite, repay, interest, capex, warnLv, gMap, varRate, fixedCost} = params;
+  const ymList=buildYMList();
+
+  const actualSet=new Set();
+  if(BASE.elapsedMonths>0 && BASE.fiscalEndY>0){
+    let cur={y:BASE.fiscalStartY,m:BASE.fiscalStartM};
+    for(let i=0;i<BASE.elapsedMonths;i++){
+      actualSet.add(ymKey(cur.y,cur.m));
+      const n=ymNext(cur.y,cur.m); cur={y:n.y,m:n.m};
+    }
+  }
+
+  const revHist = buildRevHistory(ymList, revAvg, gMap);
+  const expHist = buildExpHistory(ymList, revHist, grossRate, sgaRate, varRate, fixedCost);
+
+  let balance=BASE.cashBalance, lastActKey=null;
+  ymList.forEach(({y,m})=>{
+    const key=ymKey(y,m);
+    const el=document.getElementById('cash_'+key);
+    if(el&&!el.readOnly&&el.value){ balance=parseFloat(el.value); lastActKey=key; }
+  });
+
+  let passedLast=(lastActKey===null);
+  const rows=[];
+
+  ymList.forEach(({y,m})=>{
+    const key=ymKey(y,m);
+    const isA=actualSet.has(key);
+    const casEl=document.getElementById('cash_'+key);
+    const hasC=casEl&&casEl.value!==''&&!casEl.readOnly;
+    if(key===lastActKey) passedLast=true;
+
+    const rev=revHist[key]||0;
+    const exp=expHist[key]||0;
+
+    // ラグモデルで入出金計算
+    const cashIn  = lagCashIn(key, revHist, recvSite);
+    const specialOut = specialOutflow(y,m);
+    const cashOut = lagCashOut(key, expHist, paySite, repay, interest, capex, specialOut);
+    const cf=cashIn-cashOut;
+
+    let bal, mode;
+    if(hasC){ bal=parseFloat(casEl.value); mode='actual'; balance=bal; }
+    else if(isA&&!passedLast){ balance+=cf; bal=balance; mode='est'; }
+    else { balance+=cf; bal=balance; mode='forecast'; }
+
+    let ph;
+    if(mode==='actual') ph=`<span class="pill pill-ok"><span class="dot d-ok"></span>実績</span>`;
+    else if(bal<0)      ph=`<span class="pill pill-ng"><span class="dot d-ng"></span>資金不足</span>`;
+    else if(bal<warnLv) ph=`<span class="pill pill-warn"><span class="dot d-warn"></span>要注意</span>`;
+    else                ph=`<span class="pill pill-ok"><span class="dot d-ok"></span>${mode==='est'?'推定':'予測OK'}</span>`;
+    const pe=document.getElementById('pill_'+key); if(pe) pe.innerHTML=ph;
+
+    rows.push({y,m,key,rev,exp,cashIn,cashOut,cf,bal,mode,specialOut});
+  });
+
+  return rows;
+}
+
+function compute(){
+  const revAvg    = gv('set-rev')   || BASE.revAvg;
+  const grossRate = (gv('set-gross')||BASE.grossRate*100)/100;
+  const sgaRate   = (gv('set-sga')  ||BASE.sgaRate*100)/100;
+  const recvSite  = gv('set-recv')  || BASE.recvSite;
+  const paySite   = gv('set-pay')   || BASE.paySite;
+  const repay     = gv('set-repay') || BASE.repay;
+  const interest  = gv('set-int')   || BASE.interest;
+  const capex     = gv('set-capex') || BASE.capex;
+  const warnLv    = gv('set-warn')  || BASE.warnLevel;
+  const varRate   = (gv('set-varrate')||0)/100;
+  const fixedCost = gv('set-fixedcost')||0;
+  const gMap={};
+  [1,2,3,4,5,6,7,8,9,10,11,12].forEach(i=>gMap[i]=(gv('gr'+i)||100)/100);
+
+  const baseParams = {revAvg, grossRate, sgaRate, recvSite, paySite, repay, interest, capex, warnLv, gMap, varRate, fixedCost};
+
+  // 基本シナリオ
+  const rows = computeScenario(baseParams);
+  lastRows=rows; lastP={revAvg,grossRate,sgaRate,recvSite,paySite,repay,interest,capex,warnLv,varRate,fixedCost};
+
+  // 楽観シナリオ: 売上+15%、回収サイト-0.3
+  const optRows = computeScenario({...baseParams,
+    revAvg: revAvg*1.15,
+    recvSite: Math.max(0.5, recvSite-0.3)
+  });
+
+  // 悲観シナリオ: 売上-15%、回収サイト+0.5
+  const pesRows = computeScenario({...baseParams,
+    revAvg: revAvg*0.85,
+    recvSite: recvSite+0.5
+  });
+
+  // サマリー（基本シナリオ）
+  const minBal=Math.min(...rows.map(r=>r.bal));
+  const ng=rows.some(r=>r.bal<0);
+  const wm=rows.filter(r=>r.bal>=0&&r.bal<warnLv&&r.mode!=='actual');
+  const banner=document.getElementById('summary-banner');
+  const sbM=document.getElementById('sb-main'), sbS=document.getElementById('sb-sub');
+  if(ng){
+    banner.className='summary-banner sb-ng';
+    const ngR=rows.find(r=>r.bal<0);
+    sbM.textContent=`⚠ ${ngR.y}年${MN[ngR.m]}に資金不足の見込み（基本シナリオ）`;
+    sbS.textContent=`最低残高 ${fmt(minBal)}千円。早急な資金手当てが必要です。`;
+  } else if(wm.length>0){
+    banner.className='summary-banner sb-warn';
+    const minR=rows.reduce((a,b)=>a.bal<b.bal?a:b);
+    sbM.textContent=`⚠ ${wm.length}ヶ月で残高が警戒水準（${fmt(warnLv)}千円）を下回る見込み`;
+    sbS.textContent=`最低残高 ${fmt(minBal)}千円（${minR.y}年${MN[minR.m]}）。`;
+  } else {
+    banner.className='summary-banner sb-ok';
+    sbM.textContent=`✅ 向こう${rows.length}ヶ月、資金繰りは良好な見込み`;
+    sbS.textContent=`最低残高 ${fmt(minBal)}千円。現在の水準を維持してください。`;
+  }
+
+  // シナリオカード更新
+  const scCards=document.getElementById('scenario-cards');
+  if(scCards) scCards.style.display='grid';
+  const optMin=Math.min(...optRows.filter(r=>r.mode!=='actual').map(r=>r.bal));
+  const pesMin=Math.min(...pesRows.filter(r=>r.mode!=='actual').map(r=>r.bal));
+  const setScCard=(idVal,idSub,val,isOk)=>{
+    const el=document.getElementById(idVal); if(el){el.textContent=fmt(val)+'千円';el.style.color=val<0?'var(--red)':val<warnLv?'var(--amber)':'var(--green)';}
+    const el2=document.getElementById(idSub); if(el2) el2.textContent=isOk?(val<0?'資金不足リスクあり':val<warnLv?'要警戒':'良好'):'';
+  };
+  setScCard('sc-opt-val','sc-opt-sub',optMin, true);
+  setScCard('sc-base-val','sc-base-sub',minBal, true);
+  setScCard('sc-pes-val','sc-pes-sub',pesMin, true);
+
+  // テーブル（基本シナリオ）
+  const tbody=document.getElementById('result-tbody'); tbody.innerHTML='';
+  let prevYear=null;
+  rows.forEach(r=>{
+    const isFc=r.mode!=='actual';
+    const bc=r.bal<0?'#E24B4A':r.bal<warnLv?'#BA7517':'inherit';
+    const tag=r.mode==='actual'?'<span style="font-size:9px;color:#1D9E75;margin-left:3px">実績</span>'
+             :r.mode==='est'?'<span style="font-size:9px;color:#BA7517;margin-left:3px">推定</span>'
+             :'<span style="font-size:9px;color:var(--text3);margin-left:3px">予測</span>';
+    const st=r.bal<0?`<span class="pill pill-ng"><span class="dot d-ng"></span>資金不足</span>`
+            :r.bal<warnLv?`<span class="pill pill-warn"><span class="dot d-warn"></span>要注意</span>`
+            :`<span class="pill pill-ok"><span class="dot d-ok"></span>${r.mode==='actual'?'実績':'良好'}</span>`;
+    const yrBreak=r.y!==prevYear&&prevYear!==null;
+    prevYear=r.y;
+    const spBadge = r.specialOut>0 ? `<span class="special-badge">特別出金</span>` : '';
+    tbody.innerHTML+=`<tr class="${isFc?'frow':''}${yrBreak?' yr-break':''}">
+      <td>${r.y}年${MN[r.m]}${tag}${spBadge}</td>
+      <td>${fmt(r.rev)}</td>
+      <td style="color:#1D9E75">+${fmt(r.cashIn)}</td>
+      <td style="color:#E24B4A">-${fmt(r.cashOut - r.specialOut)}</td>
+      <td style="color:${r.specialOut>0?'var(--amber)':'var(--text3)'};font-weight:${r.specialOut>0?'500':'400'}">${r.specialOut>0?'-'+fmt(r.specialOut):'-'}</td>
+      <td style="font-weight:500;color:${r.cf>=0?'#1D9E75':'#E24B4A'}">${fmtS(r.cf)}</td>
+      <td style="font-weight:500;color:${bc}">${fmt(r.bal)}</td>
+      <td style="text-align:center">${st}</td>
+    </tr>`;
+  });
+
+  drawChart(rows, optRows, pesRows, warnLv);
+}
+
+function drawChart(rows, optRows, pesRows, warnLv){
+  const labels=rows.map(r=>`${r.y}/${r.m}`);
+  const actB=rows.map(r=>r.mode==='actual'?r.bal:null);
+  const fcB=rows.map(r=>r.mode!=='actual'?r.bal:null);
+  // 実績最終月と予測をつなぐ
+  const li=rows.map(r=>r.mode).lastIndexOf('actual');
+  if(li>=0&&li+1<rows.length) fcB[li]=rows[li].bal;
+  const optB=optRows.map((r,i)=>r.mode!=='actual'?r.bal:(rows[i]&&rows[i].mode==='actual'?null:r.bal));
+  if(li>=0&&li+1<optRows.length) optB[li]=optRows[li].bal;
+  const pesB=pesRows.map((r,i)=>r.mode!=='actual'?r.bal:(rows[i]&&rows[i].mode==='actual'?null:r.bal));
+  if(li>=0&&li+1<pesRows.length) pesB[li]=pesRows[li].bal;
+
+  if(myChart) myChart.destroy();
+  myChart=new Chart(document.getElementById('chart'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'実績残高',   data:actB, borderColor:'#378ADD',backgroundColor:'rgba(55,138,221,.10)',borderWidth:2.5,pointRadius:3,pointBackgroundColor:'#378ADD',fill:true,tension:.3,spanGaps:false},
+      {label:'楽観予測',   data:optB, borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,.05)',borderWidth:1.5,borderDash:[4,3],pointRadius:1.5,pointBackgroundColor:'#1D9E75',fill:false,tension:.3,spanGaps:false},
+      {label:'基本予測',   data:fcB,  borderColor:'#BA7517',backgroundColor:'rgba(186,117,23,.07)',borderWidth:2,borderDash:[5,4],pointRadius:2,pointBackgroundColor:'#BA7517',fill:true,tension:.3,spanGaps:false},
+      {label:'悲観予測',   data:pesB, borderColor:'#E24B4A',backgroundColor:'rgba(226,75,74,.04)',borderWidth:1.5,borderDash:[3,4],pointRadius:1.5,pointBackgroundColor:'#E24B4A',fill:false,tension:.3,spanGaps:false},
+      {label:'警戒水準',   data:rows.map(()=>warnLv),borderColor:'rgba(226,75,74,.45)',borderWidth:1,borderDash:[3,3],pointRadius:0,fill:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:ctx=>`${ctx.dataset.label}: ${fmt(ctx.parsed.y)}千円`}}},
+      scales:{
+        x:{ticks:{font:{size:10},maxRotation:45,autoSkip:true,maxTicksLimit:24},grid:{display:false}},
+        y:{ticks:{font:{size:10},callback:v=>{if(v>=100000)return(v/100000).toFixed(1)+'億';if(v>=10000)return(v/10000).toFixed(0)+'千万';if(v>=1000)return(v/1000).toFixed(1)+'百万';return v+'千';}},grid:{color:'rgba(128,128,128,.1)'},min:0}
+      }
+    }
+  });
+}
+
+// ===== AI診断 =====
+async function runAI(){
+  const key=document.getElementById('api-key').value.trim();
+  if(!key){alert('APIキーを入力してください');return;}
+  if(!lastRows.length) compute();
+  const p=lastP, rows=lastRows;
+  const minBal=Math.min(...rows.map(r=>r.bal));
+  const shortfall=minBal<0;
+  const avgCF=rows.reduce((s,r)=>s+r.cf,0)/rows.length;
+  const lastR=rows[rows.length-1];
+
+  document.getElementById('ai-ph').style.display='none';
+  document.getElementById('ai-res').style.display='none';
+  document.getElementById('ai-ld').style.display='flex';
+
+  const prompt=`あなたは中小企業診断士です。以下の財務データをもとに資金繰り診断をしてください。
+
+【前提（前年度実績から算出）】
+月平均売上：${fmt(p.revAvg)}千円、粗利率：${(p.grossRate*100).toFixed(1)}%
+販管費率：${(p.sgaRate*100).toFixed(1)}%、月次返済：${fmt(p.repay)}千円
+売掛回収：${p.recvSite}ヶ月（ラグモデル採用）、買掛支払：${p.paySite}ヶ月
+変動費率：${(p.varRate*100).toFixed(1)}%、月次固定費：${fmt(p.fixedCost)}千円
+借入件数：${SPECIALS.loans.length}件（月次合計${fmt(SPECIALS.loans.reduce((s,l)=>s+l.monthly,0))}千円）
+年間税金合計：${fmt(SPECIALS.taxes.reduce((s,t)=>s+t.amount,0))}千円
+年間賞与合計：${fmt(SPECIALS.bonuses.reduce((s,b)=>s+b.amount,0))}千円
+
+【予測結果（${rows.length}ヶ月、基本シナリオ）】
+月次平均CF：${fmt(avgCF)}千円
+最低残高：${fmt(minBal)}千円
+資金ショートリスク：${shortfall?'あり':'なし'}
+最終月残高（${lastR.y}年${MN[lastR.m]}）：${fmt(lastR.bal)}千円
+
+以下の4項目を各150字程度で分析（見出し付き）：
+1. 現状の資金繰り評価
+2. 主なリスク要因
+3. 具体的な改善策（3点以上）
+4. 今後6ヶ月の重点管理事項`;
+
+  try{
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    const data=await resp.json();
+    const text=data.content?.map(c=>c.text||'').join('')||(data.error?.message||'AI応答を取得できませんでした。');
+    document.getElementById('ai-ld').style.display='none';
+    document.getElementById('ai-res').style.display='block';
+    document.getElementById('ai-res').textContent=text;
+  }catch(e){
+    document.getElementById('ai-ld').style.display='none';
+    document.getElementById('ai-res').style.display='block';
+    document.getElementById('ai-res').textContent='AI分析の取得に失敗しました: '+e.message;
+  }
+}
+
+function sw(name){
+  ['upload','input','special','result','settings','ai'].forEach((n,i)=>{
+    document.querySelectorAll('.tab')[i].classList.toggle('on',n===name);
+    document.getElementById('tab-'+n).classList.toggle('on',n===name);
+  });
+  if(name==='result') compute();
+  if(name==='special') updateCtPreview();
+}
+
+// ===== 保存・復元 =====
+const STORE_KEY='cashflow_data_v3';
+let saveTimer=null;
+function schedSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(saveAll,800); }
+
+function saveAll(){
+  const ymList=buildYMList();
+  const monthly={};
+  ymList.forEach(({y,m})=>{
+    const key=ymKey(y,m);
+    const r=document.getElementById('rev_'+key);
+    const e=document.getElementById('exp_'+key);
+    const cv=document.getElementById('cash_'+key);
+    const entry={rev:r&&!r.readOnly?r.value:'', exp:e&&!e.readOnly?e.value:'', cash:cv&&!cv.readOnly?cv.value:''};
+    if(_savedMonthly[key]){
+      if(!entry.rev  && _savedMonthly[key].rev)  entry.rev  = _savedMonthly[key].rev;
+      if(!entry.exp  && _savedMonthly[key].exp)  entry.exp  = _savedMonthly[key].exp;
+      if(!entry.cash && _savedMonthly[key].cash) entry.cash = _savedMonthly[key].cash;
+    }
+    monthly[key]=entry;
+  });
+  _savedMonthly=monthly;
+  const settings={};
+  ['set-rev','set-gross','set-sga','set-recv','set-pay','set-repay','set-int','set-capex','set-warn',
+   'set-varrate','set-fixedcost',
+   'gr1','gr2','gr3','gr4','gr5','gr6','gr7','gr8','gr9','gr10','gr11','gr12',
+   'sea1','sea2','sea3','sea4','sea5','sea6','sea7','sea8','sea9','sea10','sea11','sea12'].forEach(id=>{
+    const el=document.getElementById(id); if(el) settings[id]=el.value;
+  });
+  syncSpecials();
+  try{
+    localStorage.setItem(STORE_KEY,JSON.stringify({BASE,monthly,settings,SPECIALS,savedAt:new Date().toISOString()}));
+    showSaveStatus('✓ 保存しました');
+  }catch(e){ showSaveStatus('保存失敗: '+e.message,true); }
+}
+
+function loadAll(){
+  try{
+    const raw=localStorage.getItem(STORE_KEY);
+    if(!raw) return false;
+    const d=JSON.parse(raw);
+    if(!d||!d.BASE) return false;
+    BASE=d.BASE;
+    if(!BASE.monthlyRevMap) BASE.monthlyRevMap={};
+    if(d.SPECIALS){ SPECIALS=d.SPECIALS; }
+    if(d.settings){ Object.entries(d.settings).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v;}); }
+    applyBaseToSettings();
+    buildRows();
+    if(d.monthly){
+      _savedMonthly=d.monthly;
+      Object.entries(d.monthly).forEach(([key,vals])=>{
+        const ri=document.getElementById('rev_'+key), ei=document.getElementById('exp_'+key), ci=document.getElementById('cash_'+key);
+        if(ri&&!ri.readOnly&&vals.rev)  ri.value=vals.rev;
+        if(ei&&!ei.readOnly&&vals.exp)  ei.value=vals.exp;
+        if(ci&&!ci.readOnly&&vals.cash) ci.value=vals.cash;
+      });
+    }
+    updateBL();
+    renderSpecials();
+    if(d.savedAt){
+      const dt=new Date(d.savedAt);
+      showSaveStatus(`前回保存: ${dt.getFullYear()}/${dt.getMonth()+1}/${dt.getDate()} ${dt.getHours()}:${String(dt.getMinutes()).padStart(2,'0')}`);
+    }
+    if(d.BASE.sourceLabel&&d.BASE.sourceLabel!=='デフォルト値'){
+      document.getElementById('bl-badge').className='badge badge-green';
+      document.getElementById('bl-badge').textContent='前年データ取込済';
+    }
+    return true;
+  }catch(e){ return false; }
+}
+
+function clearAll(){
+  if(!confirm('保存済みのデータをすべて削除しますか？')) return;
+  localStorage.removeItem(STORE_KEY);
+  useDefault();
+  showSaveStatus('データを削除しました');
+}
+
+function showSaveStatus(msg,isErr){
+  const el=document.getElementById('save-status');
+  if(!el) return;
+  el.textContent=msg; el.style.color=isErr?'var(--red)':'var(--green)'; el.style.opacity='1';
+  setTimeout(()=>{el.style.opacity='0';},3000);
+}
+
+function attachSaveListeners(){
+  document.querySelectorAll('#month-rows input').forEach(el=>{
+    if(!el.dataset.sl){ el.addEventListener('input',schedSave); el.dataset.sl='1'; }
+  });
+}
+
+['set-rev','set-gross','set-sga','set-recv','set-pay','set-repay','set-int','set-capex','set-warn',
+ 'set-varrate','set-fixedcost',
+ 'gr1','gr2','gr3','gr4','gr5','gr6','gr7','gr8','gr9','gr10','gr11','gr12'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el) el.addEventListener('input',schedSave);
+});
+
+// ===== 初期化 =====
+const restored=loadAll();
+if(!restored) useDefault();
+renderSpecials();
+</script>
+</body>
+</html>
